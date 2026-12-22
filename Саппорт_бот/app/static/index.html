@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RipperDoc OS — Поддержка нейроимплантов</title>
+    <style>
+        :root {
+            --bg-main: #090d1a;
+            --bg-sidebar: #0e1428;
+            --primary: #ff007f;
+            --primary-hover: #d6006b;
+            --active-item: #132240;
+            --text-main: #e6f4ff;
+            --text-muted: #7f94b8;
+            --border: #1c2847;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { display: flex; height: 100vh; background: var(--bg-main); color: var(--text-main); overflow: hidden; }
+
+        .sidebar { width: 270px; background: var(--bg-sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 20px 16px; }
+        .brand { color: #00f0ff; display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; margin-bottom: 20px; padding-left: 4px; }
+        .brand-icon { width: 34px; height: 34px; background: #fcee09; color: #0c0c10; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+        .new-chat-btn { width: 100%; padding: 12px; background: var(--primary); color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; transition: 0.2s; margin-bottom: 24px; }
+        .new-chat-btn:hover { background: var(--primary-hover); }
+        .history-title { font-size: 12px; color: var(--text-muted); font-weight: 600; margin-bottom: 10px; padding-left: 8px; }
+        .sessions-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+        .session-item { padding: 10px 12px; border-radius: 10px; font-size: 14px; cursor: pointer; color: var(--text-main); transition: 0.15s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .session-item:hover { background: #15203b; }
+        .session-item.active { background: var(--active-item); font-weight: 600; color: #00f0ff; border-left: 3px solid #fcee09; }
+
+        .sidebar-footer { border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; gap: 12px; }
+        .help-link { font-size: 13px; color: var(--text-muted); cursor: pointer; padding-left: 6px; }
+        .help-link:hover { color: var(--primary); }
+        .user-bar { display: flex; align-items: center; justify-content: space-between; padding: 6px; }
+        .user-info { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+        .logout-btn { background: none; border: none; color: var(--primary); font-size: 13px; font-weight: 600; cursor: pointer; }
+
+        .main { flex: 1; display: flex; flex-direction: column; }
+        .topbar { height: 60px; border-bottom: 1px solid var(--border); padding: 0 28px; display: flex; align-items: center; justify-content: space-between; }
+        .bot-status { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
+        .dot { width: 8px; height: 8px; background: #fcee09; box-shadow: 0 0 8px #fcee09; border-radius: 50%; }
+        .status-text { font-size: 13px; color: var(--text-muted); font-weight: 400; }
+        .clear-btn { background: none; border: none; color: var(--text-muted); font-size: 13px; cursor: pointer; }
+        .clear-btn:hover { color: var(--text-main); }
+
+        .welcome-screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+        .bot-avatar { width: 84px; height: 84px; background: linear-gradient(135deg, #00f0ff, #ff007f); border-radius: 24px; display: flex; align-items: center; justify-content: center; font-size: 40px; color: white; box-shadow: 0 12px 24px rgba(0, 240, 255, 0.35); margin-bottom: 20px; }
+        .welcome-title { font-size: 28px; font-weight: 700; margin-bottom: 8px; color: #00f0ff; text-shadow: 0 0 18px rgba(0, 240, 255, 0.25); }
+        .welcome-sub { font-size: 15px; color: var(--text-muted); margin-bottom: 32px; }
+        .cards-grid { display: grid; grid-template-columns: repeat(2, 240px); gap: 14px; }
+        .quick-card { background: #0e1428; border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; transition: 0.2s; text-align: left; }
+        .quick-card:hover { border-color: #00f0ff; box-shadow: 0 4px 14px rgba(108, 92, 231, 0.08); transform: translateY(-1px); }
+        .card-left { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+        .card-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--bg-sidebar); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+        .card-arrow { color: var(--text-muted); font-size: 14px; }
+
+        .messages-area { flex: 1; overflow-y: auto; padding: 28px 15%; display: none; flex-direction: column; gap: 16px; }
+        .msg { max-width: 75%; padding: 14px 18px; border-radius: 16px; font-size: 15px; line-height: 1.45; }
+        .msg.user { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 4px; }
+        .msg.bot { align-self: flex-start; background: var(--bg-sidebar); color: var(--text-main); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+
+        .input-wrapper { padding: 16px 15% 24px; background: #0e1428; }
+        .input-box { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 16px; padding: 8px 10px 8px 18px; box-shadow: 0 4px 20px rgba(0,0,0,0.03); }
+        .input-box:focus-within { border-color: #00f0ff; }
+        .input-box textarea { flex: 1; border: none; outline: none; resize: none; font-size: 15px; max-height: 100px; height: 24px; line-height: 24px; background: transparent; color: #ffffff; }
+        .send-btn { width: 38px; height: 38px; border-radius: 11px; background: var(--primary); color: #fff; border: none; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+        .send-btn:hover { background: var(--primary-hover); }
+        .input-hint { text-align: center; font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+
+        .auth-overlay { position: fixed; inset: 0; background: rgba(7, 10, 22, 0.92); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 100; }
+        .auth-card { background: #0e1428; width: 380px; padding: 32px; border-radius: 20px; border: 1px solid var(--border); box-shadow: 0 16px 40px rgba(0,0,0,0.06); text-align: center; }
+        .auth-card h2 { margin-bottom: 6px; font-size: 22px; }
+        .auth-card p { color: var(--text-muted); font-size: 14px; margin-bottom: 20px; }
+        .auth-input { background: #090d1a; color: #ffffff; width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; font-size: 14px; outline: none; }
+        .auth-input:focus { border-color: var(--primary); }
+        .auth-submit { width: 100%; padding: 12px; background: var(--primary); color: #fff; border: none; border-radius: 10px; font-weight: 600; font-size: 15px; cursor: pointer; margin-top: 4px; }
+        .auth-switch { margin-top: 14px; font-size: 13px; color: var(--text-muted); cursor: pointer; }
+        .auth-switch span { color: var(--primary); font-weight: 600; }
+        .auth-error { color: #e74c3c; font-size: 13px; margin-bottom: 10px; min-height: 18px; }
+    
+        .session-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+        .session-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+        .session-actions { display: none; gap: 4px; }
+        .session-item:hover .session-actions { display: flex; }
+        .action-icon-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 13px; padding: 2px 4px; border-radius: 4px; }
+        .action-icon-btn:hover { color: var(--primary); background: rgba(0, 240, 255, 0.15); }
+
+    
+        .custom-modal-overlay { position: fixed; inset: 0; background: rgba(7, 10, 22, 0.88); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 200; }
+        .custom-modal-card { background: #0e1428; width: 380px; padding: 26px; border-radius: 18px; border: 1px solid #00f0ff; box-shadow: 0 12px 35px rgba(255, 0, 127, 0.30); }
+        .custom-modal-title { font-size: 18px; font-weight: 700; color: #fcee09; margin-bottom: 14px; }
+        .custom-modal-text { font-size: 14px; color: #9e9eb8; margin-bottom: 18px; line-height: 1.4; }
+        .custom-modal-input { width: 100%; padding: 12px 14px; background: #090d1a; color: #ffffff; border: 1px solid #2a2a38; border-radius: 10px; font-size: 14px; outline: none; margin-bottom: 18px; }
+        .custom-modal-input:focus { border-color: #fcee09; }
+        .custom-modal-btns { display: flex; justify-content: flex-end; gap: 10px; }
+        .modal-btn-cancel { padding: 10px 16px; background: #15203b; color: #9e9eb8; border: 1px solid #2a2a38; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+        .modal-btn-cancel:hover { color: #ffffff; border-color: #9e9eb8; }
+        .modal-btn-confirm { padding: 10px 18px; background: #ff2a4b; color: #ffffff; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+        .modal-btn-confirm:hover { background: #d91e3c; }
+
+    
+        .menu-toggle-btn { display: none; background: none; border: 1px solid var(--border); color: #00f0ff; font-size: 20px; width: 38px; height: 38px; border-radius: 10px; cursor: pointer; align-items: center; justify-content: center; margin-right: 12px; }
+        .sidebar-backdrop { display: none; position: fixed; inset: 0; background: rgba(7, 10, 22, 0.75); backdrop-filter: blur(2px); z-index: 40; }
+
+        @media (max-width: 768px) {
+            body { height: 100dvh; }
+            .menu-toggle-btn { display: flex; }
+            .sidebar {
+                position: fixed;
+                top: 0;
+                bottom: 0;
+                left: 0;
+                z-index: 50;
+                transform: translateX(-100%);
+                transition: transform 0.25s ease;
+                box-shadow: 8px 0 30px rgba(0, 0, 0, 0.6);
+            }
+            .sidebar.open { transform: translateX(0); }
+            .sidebar-backdrop.open { display: block; }
+            .topbar { padding: 0 16px; }
+            .messages-area { padding: 16px 14px; }
+            .msg { max-width: 88%; font-size: 14px; padding: 12px 14px; }
+            .input-wrapper { padding: 10px 12px 14px; }
+            .cards-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 6px !important; }
+            .quick-card { padding: 8px 10px !important; }
+            .card-left { font-size: 12px; gap: 6px; }
+            .card-icon { width: 26px; height: 26px; font-size: 14px; }
+            .card-arrow { display: none; }
+            .welcome-title { font-size: 22px; }
+            .welcome-sub { font-size: 13px; margin-bottom: 16px; }
+            .bot-avatar { width: 68px; height: 68px; font-size: 32px; }
+            .auth-card, .custom-modal-card { width: 92%; max-width: 380px; padding: 24px 20px; }
+            .session-actions { display: flex; }
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="custom-modal-overlay" id="customModal">
+    <div class="custom-modal-card">
+        <div class="custom-modal-title" id="customModalTitle"></div>
+        <div class="custom-modal-text" id="customModalText"></div>
+        <input type="text" class="custom-modal-input" id="customModalInput">
+        <div class="custom-modal-btns">
+            <button type="button" class="modal-btn-cancel" id="customModalCancel">Отмена</button>
+            <button type="button" class="modal-btn-confirm" id="customModalConfirm">Сохранить</button>
+        </div>
+    </div>
+</div>
+
+
+<div class="auth-overlay" id="authOverlay">
+    <div class="auth-card">
+        <div class="brand-icon" style="margin: 0 auto 14px; width: 46px; height: 46px; font-size: 22px;">👹</div>
+        <h2 id="authTitle">Вход в RipperDoc OS</h2>
+        <p id="authSubtitle">Авторизуйтесь для доступа к диагностике</p>
+        <div class="auth-error" id="authError"></div>
+        <input type="text" id="authUsername" class="auth-input" placeholder="Логин (минимум 3 символа)">
+        <input type="password" id="authPassword" class="auth-input" placeholder="Пароль (минимум 6 символов)">
+        <button type="button" class="auth-submit" id="authSubmitBtn">Войти</button>
+        <div class="auth-switch" id="authSwitchText">Нет аккаунта? <span>Зарегистрироваться</span></div>
+    </div>
+</div>
+
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+<aside class="sidebar" id="sidebar">
+    <div class="brand">
+        <div class="brand-icon">👹</div>
+        <span>RipperDoc</span>
+    </div>
+    <button type="button" class="new-chat-btn" id="newChatBtn">+ Новый чат</button>
+    <div class="history-title">🕒 История чатов</div>
+    <div class="sessions-list" id="sessionsList"></div>
+
+    <div class="sidebar-footer">
+        <div class="help-link" id="helpBtn">❓ Что умеет бот?</div>
+        <div class="user-bar">
+            <div class="user-info">👤 <span id="currentUsername">Гость</span></div>
+            <button type="button" class="logout-btn" id="logoutBtn">Выйти</button>
+        </div>
+    </div>
+</aside>
+
+<main class="main">
+    <header class="topbar">
+        <div style="display:flex;align-items:center;"><button type="button" class="menu-toggle-btn" id="menuToggleBtn">&#9776;</button><div class="bot-status">
+            <span>RipperDoc-бот</span>
+            <span class="dot"></span>
+            <span class="status-text">На связи</span>
+        </div>
+        
+    </div></header>
+
+    <div class="welcome-screen" id="welcomeScreen">
+        <div class="bot-avatar">🦾</div>
+        <h1 class="welcome-title">Чем могу помочь?</h1>
+        <p class="welcome-sub">Я RipperDoc-бот, помощник сервисного центра нейроимплантов</p>
+        
+    </div>
+
+    <div class="messages-area" id="messagesArea"></div>
+
+    <div class="input-wrapper">
+                <div class="cards-grid" style="grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px;">
+            <div class="quick-card" data-msg="У меня перегрев импланта" style="padding: 10px 12px;">
+                <div class="card-left"><div class="card-icon">🔥</div><span>Терморегуляция</span></div>
+                <span class="card-arrow">↗</span>
+            </div>
+            <div class="quick-card" data-msg="Помехи в оптике" style="padding: 10px 12px;">
+                <div class="card-left"><div class="card-icon">👁️</div><span>Оптика Kiroshi</span></div>
+                <span class="card-arrow">↗</span>
+            </div>
+            <div class="quick-card" data-msg="Сбой разгона сандевистана" style="padding: 10px 12px;">
+                <div class="card-left"><div class="card-icon">⚡</div><span>Протокол разгона</span></div>
+                <span class="card-arrow">↗</span>
+            </div>
+            <div class="quick-card" data-msg="Какая гарантия и цены на ремонт?" style="padding: 10px 12px;">
+                <div class="card-left"><div class="card-icon">💳</div><span>Гарантия и оплата</span></div>
+                <span class="card-arrow">↗</span>
+            </div>
+        </div>
+
+
+        <div class="input-box">
+            <textarea id="msgInput" placeholder="Напишите сообщение..."></textarea>
+            <button type="button" class="send-btn" id="sendBtn">↑</button>
+        </div>
+        <div class="input-hint">Enter — отправить • Shift + Enter — новая строка</div>
+    </div>
+</main>
+
+<script>
+    let token = localStorage.getItem("rd_token");
+    let username = localStorage.getItem("rd_user");
+    let currentSessionId = null;
+    let isRegisterMode = false;
+
+    if (token && username) {
+        document.getElementById("authOverlay").style.display = "none";
+        document.getElementById("currentUsername").innerText = username;
+        loadSessions();
+    }
+
+    document.getElementById("authSwitchText").addEventListener("click", function () {
+        isRegisterMode = !isRegisterMode;
+        document.getElementById("authError").innerText = "";
+        document.getElementById("authTitle").innerText = isRegisterMode ? "Регистрация пациента" : "Вход в RipperDoc OS";
+        document.getElementById("authSubmitBtn").innerText = isRegisterMode ? "Создать аккаунт" : "Войти";
+        document.getElementById("authSwitchText").innerHTML = isRegisterMode
+            ? "Уже есть аккаунт? <span>Войти</span>"
+            : "Нет аккаунта? <span>Зарегистрироваться</span>";
+    });
+
+        document.getElementById("authSubmitBtn").addEventListener("click", async function () {
+        const u = document.getElementById("authUsername").value.trim();
+        const p = document.getElementById("authPassword").value.trim();
+        const errBox = document.getElementById("authError");
+        errBox.innerText = "";
+
+        try {
+            if (isRegisterMode) {
+                const regRes = await fetch("/auth/register", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username: u, password: p })
+                });
+                const regText = await regRes.text();
+                const regData = regText ? JSON.parse(regText) : {};
+                if (!regRes.ok) {
+                    const msg = Array.isArray(regData.detail) ? regData.detail[0].msg : regData.detail;
+                    throw new Error(msg || `Ошибка регистрации (код ${regRes.status})`);
+                }
+            }
+
+            const formData = new URLSearchParams();
+            formData.append("username", u);
+            formData.append("password", p);
+
+            const loginRes = await fetch("/auth/login", { method: "POST", body: formData });
+            const loginText = await loginRes.text();
+            const loginData = loginText ? JSON.parse(loginText) : {};
+            if (!loginRes.ok) {
+                throw new Error(loginData.detail || `Ошибка входа (код ${loginRes.status})`);
+            }
+
+            token = loginData.access_token;
+            username = u;
+            localStorage.setItem("rd_token", token);
+            localStorage.setItem("rd_user", username);
+
+            document.getElementById("authOverlay").style.display = "none";
+            document.getElementById("currentUsername").innerText = username;
+            await loadSessions();
+        } catch (e) {
+            errBox.innerText = e.message;
+        }
+    });
+
+    function logout() {
+        localStorage.removeItem("rd_token");
+        localStorage.removeItem("rd_user");
+        location.reload();
+    }
+
+    document.getElementById("logoutBtn").addEventListener("click", logout);
+
+    function openCustomModal(options) {
+        return new Promise(function (resolve) {
+            const overlay = document.getElementById("customModal");
+            const titleEl = document.getElementById("customModalTitle");
+            const textEl = document.getElementById("customModalText");
+            const inputEl = document.getElementById("customModalInput");
+            const cancelBtn = document.getElementById("customModalCancel");
+            const confirmBtn = document.getElementById("customModalConfirm");
+
+            titleEl.innerText = options.title;
+            textEl.innerText = options.text || "";
+            textEl.style.display = options.text ? "block" : "none";
+            confirmBtn.innerText = options.confirmText || "OK";
+
+            if (options.showInput) {
+                inputEl.style.display = "block";
+                inputEl.value = options.defaultValue || "";
+            } else {
+                inputEl.style.display = "none";
+            }
+
+            overlay.style.display = "flex";
+            if (options.showInput) {
+                inputEl.focus();
+                inputEl.select();
+            }
+
+            function cleanup(result) {
+                overlay.style.display = "none";
+                cancelBtn.onclick = null;
+                confirmBtn.onclick = null;
+                inputEl.onkeydown = null;
+                resolve(result);
+            }
+
+            cancelBtn.onclick = function () { cleanup(null); };
+            confirmBtn.onclick = function () {
+                cleanup(options.showInput ? inputEl.value : true);
+            };
+            inputEl.onkeydown = function (e) {
+                if (e.key === "Enter") {
+                    e.preventDefault();
+                    cleanup(inputEl.value);
+                } else if (e.key === "Escape") {
+                    cleanup(null);
+                }
+            };
+        });
+    }
+
+    async function loadSessions() {
+        const res = await fetch("/chat/sessions", { headers: { "Authorization": "Bearer " + token } });
+        if (res.status === 401) return logout();
+        const sessions = await res.json();
+        const list = document.getElementById("sessionsList");
+        list.innerHTML = "";
+        sessions.forEach(function (s) {
+            const div = document.createElement("div");
+            div.className = "session-item" + (s.id === currentSessionId ? " active" : "");
+
+            const titleSpan = document.createElement("span");
+            titleSpan.className = "session-title-text";
+            const label = s.title ? s.title : ("\u0427\u0430\u0442 #" + s.id);
+            titleSpan.innerText = "\u{1f4ac} " + label;
+            titleSpan.addEventListener("click", function () { selectSession(s.id); closeMobileMenu(); });
+
+            const actions = document.createElement("div");
+            actions.className = "session-actions";
+
+            const editBtn = document.createElement("button");
+            editBtn.className = "action-icon-btn";
+            editBtn.title = "\u041f\u0435\u0440\u0435\u0438\u043c\u0435\u043d\u043e\u0432\u0430\u0442\u044c";
+            editBtn.innerText = "\u270f\ufe0f";
+            editBtn.addEventListener("click", async function (e) {
+                e.stopPropagation();
+                const newTitle = await openCustomModal({
+                    title: "\u041f\u0435\u0440\u0435\u0438\u043cе\u043d\u043e\u0432\u0430\u0442\u044c \u0434\u0438\u0430\u043b\u043e\u0433",
+                    showInput: true,
+                    defaultValue: s.title || ("\u0427\u0430\u0442 #" + s.id),
+                    confirmText: "\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c"
+                });
+                if (!newTitle || !newTitle.trim()) return;
+                await fetch("/chat/session/" + s.id, {
+                    method: "PATCH",
+                    headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+                    body: JSON.stringify({ title: newTitle.trim() })
+                });
+                await loadSessions();
+            });
+
+            const delBtn = document.createElement("button");
+            delBtn.className = "action-icon-btn";
+            delBtn.title = "\u0423\u0434\u0430\u043b\u0438\u0442\u044c";
+            delBtn.innerText = "\u{1f5d1}\ufe0f";
+            delBtn.addEventListener("click", async function (e) {
+                e.stopPropagation();
+                const ok = await openCustomModal({
+                    title: "\u0423\u0434\u0430\u043b\u0435\u043d\u0438\u0435 \u0434\u0438\u0430\u043b\u043e\u0433\u0430",
+                    text: "\u0412\u044b \u0443\u0432\u0435\u0440\u0435\u043d\u044b, \u0447\u0442\u043e \u0445\u043e\u0442\u0438\u0442\u0435 \u0443\u0434\u0430\u043b\u0438\u0442\u044c \u044d\u0442\u043e\u0442 \u0434\u0438\u0430\u043b\u043e\u0433 \u0438 \u0432\u0441\u044e \u0435\u0433\u043e \u0438\u0441\u0442\u043e\u0440\u0438\u044e?",
+                    showInput: false,
+                    confirmText: "\u0423\u0434\u0430\u043b\u0438\u0442\u044c"
+                });
+                if (!ok) return;
+                await fetch("/chat/session/" + s.id, {
+                    method: "DELETE",
+                    headers: { "Authorization": "Bearer " + token }
+                });
+                if (currentSessionId === s.id) {
+                    currentSessionId = null;
+                    document.getElementById("messagesArea").innerHTML = "";
+                    document.getElementById("messagesArea").style.display = "none";
+                    document.getElementById("welcomeScreen").style.display = "flex";
+                }
+                await loadSessions();
+            });
+
+            actions.appendChild(editBtn);
+            actions.appendChild(delBtn);
+            div.appendChild(titleSpan);
+            div.appendChild(actions);
+            list.appendChild(div);
+        });
+    }
+
+    async function createNewSession() {
+        const res = await fetch("/chat/session", {
+            method: "POST",
+            headers: { "Authorization": "Bearer " + token }
+        });
+        const session = await res.json();
+        currentSessionId = session.id;
+        document.getElementById("messagesArea").innerHTML = "";
+        document.getElementById("messagesArea").style.display = "none";
+        document.getElementById("welcomeScreen").style.display = "flex";
+        await loadSessions();
+    }
+
+    document.getElementById("newChatBtn").addEventListener("click", function () { createNewSession(); closeMobileMenu(); });
+    async function selectSession(id) {
+        currentSessionId = id;
+        await loadSessions();
+        const res = await fetch("/chat/history/" + id, {
+            headers: { "Authorization": "Bearer " + token }
+        });
+        const data = await res.json();
+
+        const area = document.getElementById("messagesArea");
+        area.innerHTML = "";
+
+        if (data.messages.length === 0) {
+            area.style.display = "none";
+            document.getElementById("welcomeScreen").style.display = "flex";
+        } else {
+            document.getElementById("welcomeScreen").style.display = "none";
+            area.style.display = "flex";
+            data.messages.forEach(function (m) { appendMessage(m.sender, m.text); });
+        }
+    }
+
+    function appendMessage(sender, text) {
+        const area = document.getElementById("messagesArea");
+        document.getElementById("welcomeScreen").style.display = "none";
+        area.style.display = "flex";
+
+        const div = document.createElement("div");
+        div.className = "msg " + sender;
+        div.innerText = text;
+        area.appendChild(div);
+        area.scrollTop = area.scrollHeight;
+    }
+
+    async function sendMessage(overrideText) {
+        const input = document.getElementById("msgInput");
+        const text = (overrideText !== undefined && overrideText !== null) ? overrideText : input.value.trim();
+        if (!text) return;
+        if (overrideText === undefined || overrideText === null) input.value = "";
+
+        if (!currentSessionId) {
+            const sRes = await fetch("/chat/session", {
+                method: "POST",
+                headers: { "Authorization": "Bearer " + token }
+            });
+            const sData = await sRes.json();
+            currentSessionId = sData.id;
+            await loadSessions();
+        }
+
+        appendMessage("user", text);
+
+        const res = await fetch("/chat/message", {
+            method: "POST",
+            headers: {
+                "Authorization": "Bearer " + token,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ session_id: currentSessionId, text: text })
+        });
+        const data = await res.json();
+        appendMessage("bot", data.bot_message.text);
+    }
+
+    document.getElementById("sendBtn").addEventListener("click", function () { sendMessage(); });
+    document.getElementById("helpBtn").addEventListener("click", function () { sendMessage("\u0427\u0442\u043e \u0442\u044b \u0443\u043c\u0435\u0435\u0448\u044c?"); if (typeof closeMobileMenu === "function") closeMobileMenu(); });
+
+    document.getElementById("msgInput").addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
+
+    document.querySelectorAll(".quick-card").forEach(function (card) {
+        card.addEventListener("click", function () {
+            sendMessage(card.getAttribute("data-msg"));
+        });
+    });
+
+    const sidebarEl = document.getElementById("sidebar");
+    const backdropEl = document.getElementById("sidebarBackdrop");
+    const menuBtn = document.getElementById("menuToggleBtn");
+
+    function closeMobileMenu() {
+        if (sidebarEl) sidebarEl.classList.remove("open");
+        if (backdropEl) backdropEl.classList.remove("open");
+    }
+
+    if (menuBtn) {
+        menuBtn.addEventListener("click", function () {
+            sidebarEl.classList.toggle("open");
+            backdropEl.classList.toggle("open");
+        });
+    }
+    if (backdropEl) {
+        backdropEl.addEventListener("click", closeMobileMenu);
+    }
+
+</script>
+</body>
+</html>
